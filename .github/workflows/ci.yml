@@ -15,9 +15,9 @@ env:
 jobs:
   ci:
     name: CI
-    
+
     runs-on: ${{ matrix.os }}
-    
+
     strategy:
       matrix:
         os:
@@ -52,14 +52,14 @@ jobs:
       - name: Check PSR-4 autoloading
         run: composer dumpautoload --strict-psr -a -o --dev
 
+      - name: Easy Coding Standards
+        run: composer ecs -- --no-progress-bar
+
       - name: Rector
-        run: composer rector -- --output-format=github --no-progress-bar
+        run: composer rector -- --no-progress-bar
 
       - name: PHPStan
         run: composer phpstan -- --error-format=github --no-progress
-
-      - name: Easy Coding Standards
-        run: composer ecs -- --no-progress-bar
 
       - name: Tests
         run: composer test
