@@ -88,9 +88,7 @@ final class PWAPanel implements IBarPanel
         static $svgs = [];
         $svgs[$file] ??= trim((string) preg_replace('/<!--.*?-->\s*/s', '', (string) file_get_contents(__DIR__ . '/dist/' . $file)));
 
-        // mask id unique per copy, across requests too (an AJAX bar joins the page): with duplicates the first wins,
-        // and Chrome renders no mask defined inside a hidden (display: none) panel
-        return str_replace(['{STYLE}', '{ID}'], [$style, 'pwa-logo-' . bin2hex(random_bytes(4))], $svgs[$file]);
+        return str_replace('{STYLE}', $style, $svgs[$file]);
     }
 
     /**

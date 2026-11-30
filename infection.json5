@@ -24,11 +24,7 @@
                 "Raneomik\\NettePWA\\Bridge\\Tracy\\PWAPanel::svg",
             ],
         },
-        "IncrementInteger": {
-            "ignore": ["Raneomik\\NettePWA\\Bridge\\Tracy\\PWAPanel::svg"], // random_bytes(4): any length makes a unique id
-        },
         "DecrementInteger": {
-            "ignore": ["Raneomik\\NettePWA\\Bridge\\Tracy\\PWAPanel::svg"],
             "ignoreSourceCodeByRegex": ["\\$largest = 0;"], // -1 or 0: both below the 144 minimum
         },
     },

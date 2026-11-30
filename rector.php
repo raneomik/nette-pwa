@@ -17,7 +17,6 @@ return RectorConfig::configure()
         codeQuality: true,
         codingStyle: true,
         typeDeclarations: true,
-        earlyReturn: true,
         symfonyCodeQuality: true,
     )
 ;

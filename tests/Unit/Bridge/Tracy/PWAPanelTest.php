@@ -40,8 +40,7 @@ final class PWAPanelTest extends TestCase
     {
         $panel = $this->panel(push: self::Push);
 
-        Assert::match('%A%<svg %a% style="width:22.1px;height:13px;vertical-align:middle" role="img" aria-label="PWA"><defs><mask id="pwa-logo-%h%"%A%mask="url(#pwa-logo-%h%)"%A%#5A0FC8"%A%</svg>%A%', $tab = $panel->getTab());
-        Assert::notContains('{ID}', $tab);
+        Assert::match('%A%<svg %a% style="width:22.1px;height:13px;vertical-align:middle" role="img" aria-label="PWA">%A%#5A0FC8"%A%</svg>%A%', $tab = $panel->getTab());
         Assert::notContains('tracy-label', $tab, 'nothing to count: no empty label padding the logo on the right');
         Assert::match('%A%<h1><svg %a% viewBox="0 0 1952 735" style="height:1em;width:2.66em;vertical-align:middle" role="img" aria-label="PWA">%A%#5A0FC8%A%</svg></h1>%A%', $panel->getPanel());
         Assert::notContains('<!--', $panel->getTab(), 'the credit stays in the source file');

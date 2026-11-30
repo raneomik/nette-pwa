@@ -36,7 +36,9 @@
     "rector/rector": "^2.8",
     "symfony/http-client": "^7.0",
     "symplify/easy-coding-standard": "^13.0",
-    "tracy/tracy": "^2.10"
+    "tracy/tracy": "^2.10",
+    "ext-pdo": "*",
+    "ext-sqlite3": "*"
   },
   "suggest": {
     "minishlink/web-push": "Web Push (push: section), with ext-gmp for speed",
