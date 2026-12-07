@@ -79,8 +79,14 @@
       "@ci",
       "@infection"
     ],
-    "rector": "vendor/bin/rector",
-    "ecs": "vendor/bin/ecs check --fix",
+    "rector": "vendor/bin/rector --dry-run",
+    "rector-fix": "vendor/bin/rector",
+    "ecs": "vendor/bin/ecs check",
+    "ecs-fix": "vendor/bin/ecs check --fix",
+    "fix": [
+      "@rector-fix",
+      "@ecs-fix"
+    ],
     "phpstan": "vendor/bin/phpstan analyse",
     "test": "vendor/bin/tester tests -s -C",
     "test-coverage": "vendor/bin/tester -s --coverage tests/reports/coverage.xml --coverage-src src -o junit:tests/reports/junit.xml tests",
