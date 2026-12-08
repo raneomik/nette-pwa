@@ -7,9 +7,13 @@ namespace Raneomik\NettePWA\Bridge\DI;
 use Minishlink\WebPush\WebPush;
 use Nette;
 use Nette\Application\Routers\Route;
+use Nette\DI\Attributes\Hook;
+use Nette\DI\ContainerBuilder;
 use Nette\DI\Definitions\ServiceDefinition;
 use Nette\DI\Definitions\Statement;
 use Nette\DI\Expressions\Reference;
+use Nette\DI\Extensions\SearchExtension;
+use Nette\DI\Phase;
 use Nette\Schema\Expect;
 use Raneomik\NettePWA\Action\ManifestAction;
 use Raneomik\NettePWA\Action\ServiceWorkerAction;
@@ -86,9 +90,9 @@ final class PWAExtension extends Nette\DI\CompilerExtension
         ]);
     }
 
-    public function loadConfiguration(): void
+    #[Hook(Phase::Register)]
+    private function register(ContainerBuilder $builder): void
     {
-        $builder = $this->getContainerBuilder();
         /** @var \stdClass $config */
         $config = $this->getConfig();
 
@@ -154,9 +158,26 @@ final class PWAExtension extends Nette\DI\CompilerExtension
             ->setAutowired(false);
     }
 
-    public function beforeCompile(): void
+    /**
+     * the app's own implementations win, including those found by "search:"; defaults otherwise
+     */
+    #[Hook(Phase::Discover, after: SearchExtension::class)]
+    private function discover(ContainerBuilder $builder): void
     {
-        $builder = $this->getContainerBuilder();
+        /** @var \stdClass $config */
+        $config = $this->getConfig();
+
+        if (null !== $config->push && [] === $builder->findByType(SubscriptionStorage::class)) {
+            $builder->addDefinition($this->prefix('storage'))
+                ->setCreator(DatabaseStorage::class, [
+                    'table' => $config->push->table,
+                ]);
+        }
+    }
+
+    #[Hook(Phase::Modify)]
+    private function modify(ContainerBuilder $builder): void
+    {
         /** @var \stdClass $config */
         $config = $this->getConfig();
 
@@ -166,16 +187,8 @@ final class PWAExtension extends Nette\DI\CompilerExtension
         ];
 
         if (null !== $config->push) {
-            // the app's own implementations win; defaults otherwise
-            if ([] === $builder->findByType(SubscriptionStorage::class)) {
-                $builder->addDefinition($this->prefix('storage'))
-                    ->setCreator(DatabaseStorage::class, [
-                        'table' => $config->push->table,
-                    ]);
-            }
-
             // no "allow all" default: it would let anyone receive anyone's pushes. One TopicAuthorizer: yours,
-            // 'push: topics' or 'mercure: topics' (registered in its loadConfiguration(), so seen here whatever the order)
+            // 'push: topics' or 'mercure: topics' (registered in its Register phase, so seen here whatever the order)
             $authorizers = $builder->findByType(TopicAuthorizer::class);
             if (null !== $config->push->topics) {
                 if ([] !== $authorizers) {
