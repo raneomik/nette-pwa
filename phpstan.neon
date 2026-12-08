@@ -8,3 +8,10 @@ parameters:
     excludePaths:
         - tests/output (?)  # compiled test containers
         - tests/reports (?)
+
+# temporary
+services:
+    -
+        class: Tests\Raneomik\NettePWA\PHPStan\HookMethodsAreUsed
+        tags:
+            - phpstan.methods.alwaysUsedMethodExtension
