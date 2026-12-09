@@ -118,6 +118,9 @@ $pushSender->send("player/{$id}", fn (string $locale) => new Notification(
 ));
 ```
 
+The service worker skips a notification whose `url` is the page in front: the app is expected to show it its own way
+(e.g. Mercure). Pass `always: true` to show it anyway, e.g. for a "send me a notification" demo button.
+
 Expired subscriptions (404/410) are removed; the other failures are returned for you to log.
 
 ### Authorize topics
@@ -229,7 +232,7 @@ support, the buttons are hidden.
 |---------|---|
 | `Manifest\ManifestProvider` | `->manifest`: typed, read-only `Manifest\Value\Manifest` (`Icon`, `Display` enum) |
 | `Push\PushSender` | `send(string\|array $topics, Notification\|Closure $notification): array` of failures (`MessageSentReport`) |
-| `Push\Notification` | `title`, `body`, `url` (opened on click), `tag` (replaces a previous one, default: the url) |
+| `Push\Notification` | `title`, `body`, `url` (opened on click), `tag` (replaces a previous one, default: the url), `always` (shown even when its page is in front) |
 | `Push\TopicAuthorizer` | `isAllowed(string $topic): bool`, yours to implement |
 | `Push\SubscriptionStorage` | `save()`, `find()`, `remove()`, `replace()` |
 

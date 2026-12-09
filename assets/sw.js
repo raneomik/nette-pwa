@@ -2,12 +2,15 @@
 // To extend it (offline cache...), copy it and set "pwa: serviceWorker: <path>".
 
 self.addEventListener('push', (event) => {
-    const {title, body, url, tag} = event.data?.json() ?? {};
+    const {title, body, url: link, tag, always} = event.data?.json() ?? {};
+    // a relative url is the app's own path ("room/42"): resolved here, against the scope (root or sub-path),
+    // so that it compares with the tabs' urls and opens in the right place
+    const url = link ? new URL(link, self.registration.scope).href : undefined;
 
     event.waitUntil((async () => {
         const windows = await self.clients.matchAll({type: 'window', includeUncontrolled: true});
-        // the page it points to is in front: the app shows it its own way (e.g. Mercure)
-        if (url && windows.some((client) => client.focused && client.url === url)) {
+        // the page it points to is in front: the app shows it its own way (e.g. Mercure), unless "always"
+        if (!always && url && windows.some((client) => client.focused && client.url === url)) {
             return;
         }
 
@@ -44,7 +47,7 @@ self.addEventListener('pushsubscriptionchange', (event) => {
 
 self.addEventListener('notificationclick', (event) => {
     event.notification.close();
-    const url = event.notification.data?.url ?? '/';
+    const url = event.notification.data?.url ?? self.registration.scope; // the app's home, even under a sub-path
 
     event.waitUntil((async () => {
         const windows = await self.clients.matchAll({type: 'window', includeUncontrolled: true});

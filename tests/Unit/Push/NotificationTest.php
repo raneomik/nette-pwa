@@ -22,6 +22,12 @@ final class NotificationTest extends TestCase
         Assert::same('{"title":"Hi","url":"/room"}', Json::encode(new Notification('Hi', url: '/room')));
         Assert::same('{"title":"Hi","body":"b","url":"/","tag":"t"}', Json::encode(new Notification('Hi', 'b', '/', 't')));
     }
+
+    public function testAlwaysOnlyWhenSet(): void
+    {
+        Assert::same('{"title":"Hi","url":"/","always":true}', Json::encode(new Notification('Hi', url: '/', always: true)));
+        Assert::same('{"title":"Hi"}', Json::encode(new Notification('Hi', always: false)));
+    }
 }
 
 (new NotificationTest())->run();
