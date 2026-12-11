@@ -30,11 +30,14 @@ use Raneomik\NettePWA\Push\PushServices;
 use Raneomik\NettePWA\Push\Storage\DatabaseStorage;
 use Raneomik\NettePWA\Push\SubscriptionStorage;
 use Raneomik\NettePWA\Push\WebPushFactory;
+use Raneomik\NetteRealtimeContracts\Topic\AllowedTopics;
+use Raneomik\NetteRealtimeContracts\Topic\TopicAuthorizer;
 use Symfony\Component\HttpClient\Psr18Client;
 use Tester\Assert;
 use Tester\TestCase;
 use Tests\Raneomik\NettePWA\Fixtures\ContainerFactory;
 use Tests\Raneomik\NettePWA\Fixtures\MemoryStorage;
+use Tests\Raneomik\NettePWA\Fixtures\PrefixAuthorizer;
 use Tracy\Bar;
 
 /**
@@ -306,6 +309,34 @@ final class PWAExtensionTest extends TestCase
             InvalidConfigurationException::class,
             '~TopicAuthorizer~',
         );
+    }
+
+    public function testTopicsConfigIsTheDefaultTopicAuthorizer(): void
+    {
+        $authorizer = ContainerFactory::create(self::Push . "\n        topics: [news, 'room/*']", self::Router)
+            ->getByType(TopicAuthorizer::class);
+
+        Assert::type(AllowedTopics::class, $authorizer);
+        Assert::true($authorizer->isAllowed('room/42'));
+        Assert::false($authorizer->isAllowed('player/1'));
+    }
+
+    public function testTopicsAndAnotherTopicAuthorizerAreRefused(): void
+    {
+        Assert::exception(
+            fn (): Container => ContainerFactory::create(self::Push . "\n        topics: [news]", self::Router, self::Authorizer),
+            InvalidConfigurationException::class,
+            "~'pwa: push: topics' declares a .+TopicAuthorizer, but there is another one~",
+        );
+    }
+
+    public function testATopicAuthorizerFromALaterExtensionIsSeen(): void
+    {
+        // registered in loadConfiguration() by an extension declared after pwa, as nette-mercure's 'topics' does
+        $authorizer = ContainerFactory::create(self::Push, self::Router, "extensions:\n    topics: Tests\\Raneomik\\NettePWA\\Fixtures\\TopicsExtension")
+            ->getByType(TopicAuthorizer::class);
+
+        Assert::type(PrefixAuthorizer::class, $authorizer);
     }
 
     private function property(object $object, string $name): mixed

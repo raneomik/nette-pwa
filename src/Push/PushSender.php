@@ -8,6 +8,7 @@ use Minishlink\WebPush\MessageSentReport;
 use Nette\Utils\Json;
 use Raneomik\NettePWA\Bridge\Translator\LocaleResolver;
 use Raneomik\NettePWA\Push\Debug\SendLogger;
+use Raneomik\NetteRealtimeContracts\Locale\PerLocale;
 
 final readonly class PushSender
 {
@@ -23,10 +24,10 @@ final readonly class PushSender
 
     /**
      * @param string|list<string> $topics
-     * @param Notification|\Closure(string $notification): Notification $notification a closure is called once per locale of the listeners
+     * @param Notification|PerLocale $notification a PerLocale (of a Notification) is resolved once per locale of the listeners
      * @return list<MessageSentReport> failed deliveries
      */
-    public function send(string|array $topics, Notification|\Closure $notification): array
+    public function send(string|array $topics, Notification|PerLocale $notification): array
     {
         $start = hrtime(true);
         $topics = (array) $topics;
@@ -38,7 +39,7 @@ final readonly class PushSender
         // no listener either while VAPID keys are empty: no client could subscribe
         foreach ([] === $topics ? [] : $this->storage->find($topics) as $locale => $subscriptions) {
             $webPush ??= $this->webPushFactory->create();
-            $localized = $notification instanceof \Closure ? $notification((string) $locale) : $notification;
+            $localized = $this->in($notification, (string) $locale);
             $logged ??= $localized;
             $locales[] = $locale;
             $payload = Json::encode($localized);
@@ -54,9 +55,7 @@ final readonly class PushSender
         }
 
         if ($this->logger instanceof SendLogger) {
-            $logged ??= $notification instanceof \Closure
-                ? $notification(LocaleResolver::DefaultLocale)
-                : $notification;
+            $logged ??= $this->in($notification, LocaleResolver::DefaultLocale);
             $this->logger->record($topics, $logged, $recipients, $reports, (hrtime(true) - $start) / 1e6, $locales);
         }
 
@@ -73,5 +72,14 @@ final readonly class PushSender
         }
 
         return $failures;
+    }
+
+    private function in(Notification|PerLocale $notification, string $locale): Notification
+    {
+        $value = $notification instanceof PerLocale ? $notification->in($locale) : $notification;
+
+        return $value instanceof Notification
+            ? $value
+            : throw new \InvalidArgumentException(\sprintf('A PerLocale sent as a push must give a %s, %s given.', Notification::class, get_debug_type($value)));
     }
 }

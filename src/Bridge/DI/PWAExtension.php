@@ -27,8 +27,9 @@ use Raneomik\NettePWA\Push\PushSender;
 use Raneomik\NettePWA\Push\PushServices;
 use Raneomik\NettePWA\Push\Storage\DatabaseStorage;
 use Raneomik\NettePWA\Push\SubscriptionStorage;
-use Raneomik\NettePWA\Push\TopicAuthorizer;
 use Raneomik\NettePWA\Push\WebPushFactory;
+use Raneomik\NetteRealtimeContracts\Topic\AllowedTopics;
+use Raneomik\NetteRealtimeContracts\Topic\TopicAuthorizer;
 use Symfony\Component\HttpClient\HttpClient;
 use Symfony\Component\HttpClient\Psr18Client;
 
@@ -36,7 +37,7 @@ use Symfony\Component\HttpClient\Psr18Client;
  * pwa:
  *     manifest: {name: ..., icons: [...]}     # served at /manifest.webmanifest
  *     serviceWorker: %appDir%/../assets/sw.js # optional, served at /sw.js
- *     push: {vapid: {publicKey: ..., privateKey: ...}} # optional: Web Push + /pwa/push/subscribe
+ *     push: {vapid: {publicKey: ..., privateKey: ...}, topics: [news, 'room/*']} # optional: Web Push + /pwa/push/subscribe
  *     debugger: true                          # Tracy panel, default %debugMode%
  */
 final class PWAExtension extends Nette\DI\CompilerExtension
@@ -79,6 +80,7 @@ final class PWAExtension extends Nette\DI\CompilerExtension
                 'table' => Expect::string('push_subscriptions'), // default storage only
                 'pushServices' => Expect::listOf('string')->default(PushServices::Defaults)->mergeDefaults(false),
                 'subscribeAtPath' => Expect::string()->default(SubscribeAction::DefaultPath), // POST subscribe, PUT rotate, DELETE unsubscribe
+                'topics' => Expect::listOf('string')->nullable()->default(null), // allowed topics ("room/*"): a TopicAuthorizer, shared with nette-mercure
             ]))->default(null), // null = no push services, no subscribe route
             'debugger' => Expect::bool()->nullable(), // Tracy panel; null = %debugMode%
         ]);
@@ -172,10 +174,24 @@ final class PWAExtension extends Nette\DI\CompilerExtension
                     ]);
             }
 
-            // no safe default: "allow all" would let anyone receive anyone's pushes
-            if ([] === $builder->findByType(TopicAuthorizer::class)) {
+            // no "allow all" default: it would let anyone receive anyone's pushes. One TopicAuthorizer: yours,
+            // 'push: topics' or 'mercure: topics' (registered in its loadConfiguration(), so seen here whatever the order)
+            $authorizers = $builder->findByType(TopicAuthorizer::class);
+            if (null !== $config->push->topics) {
+                if ([] !== $authorizers) {
+                    throw new Nette\DI\InvalidConfigurationException(\sprintf(
+                        "'%s: push: topics' declares a %s, but there is another one (yours, or 'mercure: topics'): keep one.",
+                        $this->name,
+                        TopicAuthorizer::class,
+                    ));
+                }
+
+                $builder->addDefinition($this->prefix('topicAuthorizer'))
+                    ->setType(TopicAuthorizer::class)
+                    ->setCreator(AllowedTopics::class, [$config->push->topics]);
+            } elseif ([] === $authorizers) {
                 throw new Nette\DI\InvalidConfigurationException(\sprintf(
-                    "'%s: push' needs a %s service: which topics a visitor may subscribe to.",
+                    "'%s: push' needs a %s service, or 'topics' (here or in 'mercure: topics'): which topics a visitor may subscribe to.",
                     $this->name,
                     TopicAuthorizer::class,
                 ));

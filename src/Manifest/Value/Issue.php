@@ -15,9 +15,24 @@ final readonly class Issue
     /**
      * @param self::Error|self::Warning|self::Tip $severity
      */
-    public function __construct(
+    private function __construct(
         public string $severity,
         public string $message,
     ) {
+    }
+
+    public static function error(string $message): self
+    {
+        return new self(self::Error, $message);
+    }
+
+    public static function warning(string $message): self
+    {
+        return new self(self::Warning, $message);
+    }
+
+    public static function tip(string $message): self
+    {
+        return new self(self::Tip, $message);
     }
 }

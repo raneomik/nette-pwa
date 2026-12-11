@@ -76,7 +76,7 @@ pwa:
 
 Then:
 
-1. declare a [`TopicAuthorizer`](#authorize-topics) service (required);
+1. list the [topics](#authorize-topics) a visitor may subscribe to (required);
 2. create the [subscriptions table](#store-subscriptions);
 3. add an opt-in button and the client script:
 
@@ -110,12 +110,15 @@ $pushSender->send(['room/abc', 'room/def'], $notification); // each browser once
 
 A browser subscribes in the locale of its page: `<html lang>` when `contributte/translation` knows it, the translator's
 current locale otherwise, `en` without a translator.
-Pass a closure to send each one in its language: it is called once per locale of the listeners.
+Pass a `PerLocale` (raneomik/nette-realtime-contracts, as for nette-mercure) to send each one in its language: its
+closure is called once per locale of the listeners.
 
 ```php
-$pushSender->send("player/{$id}", fn (string $locale) => new Notification(
+use Raneomik\NetteRealtimeContracts\Locale\PerLocale;
+
+$pushSender->send("player/{$id}", new PerLocale(fn (string $locale) => new Notification(
     $translator->translate('game.joined', ['name' => 'Bob'], locale: $locale),
-));
+)));
 ```
 
 The service worker skips a notification whose `url` is the page in front: the app is expected to show it its own way
@@ -125,10 +128,22 @@ Expired subscriptions (404/410) are removed; the other failures are returned for
 
 ### Authorize topics
 
-The compilation fails without a `TopicAuthorizer` service: "allow all" would let anyone receive anyone's pushes.
+Nothing is allowed by default: "allow all" would let anyone receive anyone's pushes. List the public topics, `*`
+standing for one path segment (`room/*` allows `room/42`, not `room/42/admin`):
+
+```neon
+pwa:
+    push:
+        topics: [news, 'room/*']
+```
+
+With raneomik/nette-mercure, its `mercure: topics` declares the same service: one list for both, in either place.
+
+For a rule on the user (their own `player/{id}`), declare a `TopicAuthorizer` service instead of `topics`.
+The compilation fails with neither, and with both.
 
 ```php
-final class TopicAccess implements Raneomik\NettePWA\Push\TopicAuthorizer
+final class TopicAccess implements Raneomik\NetteRealtimeContracts\Topic\TopicAuthorizer
 {
     public function __construct(private Nette\Security\User $user) {}
 
@@ -193,6 +208,7 @@ pwa:
 | `push.table` | `push_subscriptions` | default storage only |
 | `push.pushServices` | FCM, Mozilla, Apple, Windows | endpoint hosts accepted |
 | `push.subscribeAtPath` | `pwa/push/subscribe` | relative to the base path |
+| `push.topics` | none | allowed topics (`room/*`): declares the `TopicAuthorizer` (or `mercure: topics`, or your own service) |
 | `debugger` | `%debugMode%` | Tracy panel |
 
 ### Routes
@@ -231,9 +247,9 @@ support, the buttons are hidden.
 | Service | |
 |---------|---|
 | `Manifest\ManifestProvider` | `->manifest`: typed, read-only `Manifest\Value\Manifest` (`Icon`, `Display` enum) |
-| `Push\PushSender` | `send(string\|array $topics, Notification\|Closure $notification): array` of failures (`MessageSentReport`) |
+| `Push\PushSender` | `send(string\|array $topics, Notification\|PerLocale $notification): array` of failures (`MessageSentReport`) |
 | `Push\Notification` | `title`, `body`, `url` (opened on click), `tag` (replaces a previous one, default: the url), `always` (shown even when its page is in front) |
-| `Push\TopicAuthorizer` | `isAllowed(string $topic): bool`, yours to implement |
+| `Raneomik\NetteRealtimeContracts\Topic\TopicAuthorizer` | `isAllowed(string $topic): bool`, yours to implement |
 | `Push\SubscriptionStorage` | `save()`, `find()`, `remove()`, `replace()` |
 
 ```php

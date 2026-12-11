@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Raneomik\NettePWA\Fixtures;
 
-use Raneomik\NettePWA\Push\TopicAuthorizer;
+use Raneomik\NetteRealtimeContracts\Topic\TopicAuthorizer;
 
 final readonly class PrefixAuthorizer implements TopicAuthorizer
 {

@@ -113,8 +113,7 @@ final class PWAPanel implements IBarPanel
         $issues = [];
         $url = $this->request->getUrl();
         if ('https' !== $url->getScheme() && ! \in_array($url->getHost(), self::SecureHosts, true)) {
-            $issues[] = new Issue(
-                Issue::Error,
+            $issues[] = Issue::error(
                 sprintf(
                     'Not a secure context (%s://%s): no service worker, no install, no push. Use HTTPS, or localhost.',
                     $url->getScheme(),
@@ -124,8 +123,7 @@ final class PWAPanel implements IBarPanel
         }
 
         if (! is_file($this->serviceWorker)) {
-            $issues[] = new Issue(
-                Issue::Error,
+            $issues[] = Issue::error(
                 sprintf('%s: not found, /sw.js fails.', $this->serviceWorker)
             );
 
@@ -140,10 +138,8 @@ final class PWAPanel implements IBarPanel
                 'pushsubscriptionchange' => 'a rotated subscription is lost',
             ] as $event => $consequence) {
                 if (! preg_match('/[\'"]' . $event . '[\'"]/', $code)) {
-                    $issues[] = new Issue(
-                        'push' === $event ? Issue::Error : Issue::Warning,
-                        sprintf('No "%s" listener: %s. Start from the package\'s assets/sw.js.', $event, $consequence),
-                    );
+                    $message = sprintf('No "%s" listener: %s. Start from the package\'s assets/sw.js.', $event, $consequence);
+                    $issues[] = 'push' === $event ? Issue::error($message) : Issue::warning($message);
                 }
             }
         }
@@ -161,14 +157,13 @@ final class PWAPanel implements IBarPanel
         }
 
         if ('' === $this->push['publicKey']) {
-            return [new Issue(Issue::Warning, 'Empty VAPID keys: push is off, {pwaHead()} hides the opt-in.')];
+            return [Issue::warning('Empty VAPID keys: push is off, {pwaHead()} hides the opt-in.')];
         }
 
         $host = parse_url($this->push['subject'], \PHP_URL_HOST);
         if (\is_string($host) && \in_array($host, self::SecureHosts, true)) {
             return [
-                new Issue(
-                    Issue::Warning,
+                Issue::warning(
                     sprintf(
                         'VAPID subject "%s": Apple refuses localhost, Safari subscribers get nothing.',
                         $this->push['subject'],
