@@ -9,7 +9,7 @@ permissions:
 
 jobs:
   coverage:
-    uses: raneomik/ci/.github/workflows/php-coverage.yml@v1
+    uses: raneomik/php-ci/.github/workflows/php-coverage.yml@v1
     secrets:
       CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
     with:
