@@ -19,8 +19,10 @@ use Nette\Http\Request;
 use Nette\Http\UrlScript;
 use Nette\Utils\Json;
 use Raneomik\NettePWA\Action\SubscribeAction;
-use Raneomik\NettePWA\Bridge\Translator\LocaleResolver;
 use Raneomik\NettePWA\Push\PushServices;
+use Raneomik\NetteRealtimeContracts\Locale\ContributteLocaleSwitcher;
+use Raneomik\NetteRealtimeContracts\Locale\FixedLocaleSwitcher;
+use Raneomik\NetteRealtimeContracts\Locale\LocaleSwitcher;
 use Tester\Assert;
 use Tester\TestCase;
 use Tests\Raneomik\NettePWA\Fixtures\MemoryStorage;
@@ -35,12 +37,12 @@ final class SubscribeActionTest extends TestCase
 
     private MemoryStorage $storage;
 
-    private LocaleResolver $localeResolver;
+    private LocaleSwitcher $locales;
 
     protected function setUp(): void
     {
         $this->storage = new MemoryStorage();
-        $this->localeResolver = new LocaleResolver();
+        $this->locales = new FixedLocaleSwitcher();
     }
 
     public function testStoresTheAllowedTopicsOnly(): void
@@ -63,7 +65,7 @@ final class SubscribeActionTest extends TestCase
         $translator = new Translator(new ContributteLocaleResolver(new Container()), new FallbackResolver(), 'cs');
         $translator->setLocalesWhitelist(['cs', 'fr']);
 
-        $this->localeResolver = new LocaleResolver($translator);
+        $this->locales = new ContributteLocaleSwitcher($translator);
         $body = Json::decode($this->body('room/a'), forceArrays: true);
         \assert(\is_array($body));
 
@@ -217,7 +219,7 @@ final class SubscribeActionTest extends TestCase
             new PrefixAuthorizer('room/'),
             new PushServices(),
             $this->storage,
-            $this->localeResolver,
+            $this->locales,
         );
     }
 

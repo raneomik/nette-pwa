@@ -18,7 +18,7 @@
     "nette/http": "^3.3",
     "nette/schema": "^1.4",
     "nette/utils": "^4.0",
-    "raneomik/nette-realtime-contracts": "^0.1"
+    "raneomik/nette-realtime-contracts": "^0.2"
   },
   "require-dev": {
     "contributte/translation": "^2.0",

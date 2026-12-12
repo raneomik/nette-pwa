@@ -139,7 +139,7 @@ final class PWAPanelTest extends TestCase
 
         $sender = new PushSender(new FakePushService([
             'https://push.test/down' => 500,
-        ]), $storage, $log);
+        ]), $storage, logger: $log);
         $sender->send('room/a', new Notification('Bob joined', 'Your turn', 'https://example.com/game/1'));
         $sender->send('room/<b>', new Notification('Nobody'));
         $sender->send('room/<b>', new Notification('Nobody'));

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Raneomik\NettePWA\Bridge\DI;
 
+use Contributte\Translation\Translator;
 use Minishlink\WebPush\WebPush;
 use Nette;
 use Nette\Application\Routers\Route;
@@ -16,7 +17,6 @@ use Raneomik\NettePWA\Action\ServiceWorkerAction;
 use Raneomik\NettePWA\Action\SubscribeAction;
 use Raneomik\NettePWA\Bridge\Latte\PWALatteExtension;
 use Raneomik\NettePWA\Bridge\Tracy\PWAPanel;
-use Raneomik\NettePWA\Bridge\Translator\LocaleResolver;
 use Raneomik\NettePWA\Manifest\ManifestInspector;
 use Raneomik\NettePWA\Manifest\ManifestProvider;
 use Raneomik\NettePWA\Manifest\Value\Display;
@@ -28,6 +28,9 @@ use Raneomik\NettePWA\Push\PushServices;
 use Raneomik\NettePWA\Push\Storage\DatabaseStorage;
 use Raneomik\NettePWA\Push\SubscriptionStorage;
 use Raneomik\NettePWA\Push\WebPushFactory;
+use Raneomik\NetteRealtimeContracts\Locale\ContributteLocaleSwitcher;
+use Raneomik\NetteRealtimeContracts\Locale\FixedLocaleSwitcher;
+use Raneomik\NetteRealtimeContracts\Locale\LocaleSwitcher;
 use Raneomik\NetteRealtimeContracts\Topic\AllowedTopics;
 use Raneomik\NetteRealtimeContracts\Topic\TopicAuthorizer;
 use Symfony\Component\HttpClient\HttpClient;
@@ -142,9 +145,6 @@ final class PWAExtension extends Nette\DI\CompilerExtension
                 'streamFactory' => new Reference($this->prefix('httpClient')),
             ]);
 
-        // autowired: the app's translator, null without contributte/translation
-        $builder->addDefinition($this->prefix('localeResolver'))
-            ->setCreator(LocaleResolver::class);
         $builder->addDefinition($this->prefix('pushServices'))
             ->setCreator(PushServices::class, [$push->pushServices]);
         $builder->addDefinition($this->prefix('sender'))
@@ -195,6 +195,22 @@ final class PWAExtension extends Nette\DI\CompilerExtension
                     $this->name,
                     TopicAuthorizer::class,
                 ));
+            }
+
+            // the app's LocaleSwitcher wins, contributte/translation's Translator otherwise, English alone without either.
+            // Not autowired: nette-mercure would take it for a translator and localize its hubs
+            $switcher = $builder->getByType(LocaleSwitcher::class);
+            if (null === $switcher) {
+                $builder->addDefinition($switcher = $this->prefix('localeSwitcher'))
+                    ->setType(LocaleSwitcher::class)
+                    ->setCreator(null === $builder->getByType(Translator::class) ? FixedLocaleSwitcher::class : ContributteLocaleSwitcher::class)
+                    ->setAutowired(false);
+            }
+
+            foreach (['sender', 'subscribeAction'] as $service) {
+                $definition = $builder->getDefinition($this->prefix($service));
+                \assert($definition instanceof ServiceDefinition);
+                $definition->setArgument('locales', new Reference($switcher));
             }
 
             $routes[ltrim($config->push->subscribeAtPath, '/')] = 'subscribeAction';

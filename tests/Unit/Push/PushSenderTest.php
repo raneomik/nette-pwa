@@ -12,6 +12,7 @@ use Raneomik\NettePWA\Push\Debug\SendLogger;
 use Raneomik\NettePWA\Push\Debug\SentPush;
 use Raneomik\NettePWA\Push\Notification;
 use Raneomik\NettePWA\Push\PushSender;
+use Raneomik\NetteRealtimeContracts\Locale\FixedLocaleSwitcher;
 use Raneomik\NetteRealtimeContracts\Locale\PerLocale;
 use Tester\Assert;
 use Tester\TestCase;
@@ -75,6 +76,22 @@ final class PushSenderTest extends TestCase
         Assert::same(1, $service->created, 'one flush for all the locales');
     }
 
+    public function testAPerLocaleIsResolvedWithTheTranslatorInItsLocale(): void
+    {
+        $this->storage->save(FakePushService::subscription('https://push.test/fr'), ['room/a'], 'fr');
+        $switcher = new FixedLocaleSwitcher(['en', 'fr']);
+
+        $current = null;
+        (new PushSender(new FakePushService(), $this->storage, $switcher))->send('room/a', new PerLocale(static function () use ($switcher, &$current): Notification {
+            $current = $switcher->current();
+
+            return new Notification('Salut');
+        }));
+
+        Assert::same('fr', $current);
+        Assert::same('en', $switcher->current(), 'restored for the rest of the request');
+    }
+
     public function testAPerLocaleOfAnythingButANotificationFails(): void
     {
         Assert::exception(
@@ -90,7 +107,7 @@ final class PushSenderTest extends TestCase
         $this->storage->save(FakePushService::subscription('https://push.test/de'), ['room/c'], 'de');
 
         $log = new SendLogger();
-        $sender = new PushSender(new FakePushService(), $this->storage, $log);
+        $sender = new PushSender(new FakePushService(), $this->storage, logger: $log);
         $localize = new PerLocale(static fn (string $locale): Notification => new Notification($locale));
         $sender->send('room/c', $localize);
         $sender->send('room/nobody', $localize);
@@ -135,7 +152,7 @@ final class PushSenderTest extends TestCase
         $sender = new PushSender(new FakePushService([
             self::Gone => 410,
             self::Down => 500,
-        ]), $this->storage, $log);
+        ]), $this->storage, logger: $log);
         $sender->send(['room/a', 'room/b'], new Notification('Hi', url: 'https://app.test/game/1'));
         $sender->send('room/nobody', new Notification('Hello'));
 
@@ -175,7 +192,7 @@ final class PushSenderTest extends TestCase
     public function testTheLogIsCapped(): void
     {
         $log = new SendLogger();
-        $sender = new PushSender(new FakePushService(), $this->storage, $log);
+        $sender = new PushSender(new FakePushService(), $this->storage, logger: $log);
         for ($i = 0; 60 > $i; ++$i) {
             $sender->send('room/nobody', new Notification((string) $i));
         }

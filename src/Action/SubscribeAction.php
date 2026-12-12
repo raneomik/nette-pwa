@@ -15,9 +15,11 @@ use Nette\Utils\Json;
 use Nette\Utils\JsonException;
 use Raneomik\NettePWA\Action\Value\SubscriptionInput;
 use Raneomik\NettePWA\Action\Value\TopicsInput;
-use Raneomik\NettePWA\Bridge\Translator\LocaleResolver;
 use Raneomik\NettePWA\Push\PushServices;
 use Raneomik\NettePWA\Push\SubscriptionStorage;
+use Raneomik\NetteRealtimeContracts\Locale\FixedLocaleSwitcher;
+use Raneomik\NetteRealtimeContracts\Locale\LocaleSwitcher;
+use Raneomik\NetteRealtimeContracts\Locale\RequestedLocale;
 use Raneomik\NetteRealtimeContracts\Topic\TopicAuthorizer;
 
 /**
@@ -38,7 +40,7 @@ final readonly class SubscribeAction
         private TopicAuthorizer $authorizer,
         private PushServices $pushServices,
         private SubscriptionStorage $storage,
-        private LocaleResolver $localeResolver,
+        private LocaleSwitcher $locales = new FixedLocaleSwitcher(),
     ) {
     }
 
@@ -82,11 +84,9 @@ final readonly class SubscribeAction
         $this->storage->save(
             $subscription,
             $topics->values,
-            $this->localeResolver->getLocale(
-                is_string($locale = $data['locale'] ?? null)
-                    ? $locale
-                    : null
-            ),
+            // untrusted (push-client.js sends <html lang>): kept only when known, "fr-FR" as "fr_FR" then as "fr"
+            RequestedLocale::match(\is_string($data['locale'] ?? null) ? $data['locale'] : null, $this->locales->locales())
+                ?? $this->locales->current(),
         );
 
         return new JsonResponse($topics);

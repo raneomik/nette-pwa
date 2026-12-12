@@ -16,11 +16,12 @@ use Nette\DI\InvalidConfigurationException;
 use Nette\Http\Request;
 use Nette\Http\UrlScript;
 use Nette\Routing\Router;
+use Nette\Security\SimpleIdentity;
+use Nette\Security\User;
 use Raneomik\NettePWA\Action\ManifestAction;
 use Raneomik\NettePWA\Action\ServiceWorkerAction;
 use Raneomik\NettePWA\Action\SubscribeAction;
 use Raneomik\NettePWA\Bridge\Tracy\PWAPanel;
-use Raneomik\NettePWA\Bridge\Translator\LocaleResolver;
 use Raneomik\NettePWA\Manifest\ManifestInspector;
 use Raneomik\NettePWA\Manifest\ManifestProvider;
 use Raneomik\NettePWA\Push\Debug\SendLogger;
@@ -30,6 +31,9 @@ use Raneomik\NettePWA\Push\PushServices;
 use Raneomik\NettePWA\Push\Storage\DatabaseStorage;
 use Raneomik\NettePWA\Push\SubscriptionStorage;
 use Raneomik\NettePWA\Push\WebPushFactory;
+use Raneomik\NetteRealtimeContracts\Locale\ContributteLocaleSwitcher;
+use Raneomik\NetteRealtimeContracts\Locale\FixedLocaleSwitcher;
+use Raneomik\NetteRealtimeContracts\Locale\LocaleSwitcher;
 use Raneomik\NetteRealtimeContracts\Topic\AllowedTopics;
 use Raneomik\NetteRealtimeContracts\Topic\TopicAuthorizer;
 use Symfony\Component\HttpClient\Psr18Client;
@@ -182,20 +186,34 @@ final class PWAExtensionTest extends TestCase
         Assert::same([], $sender->send([], new Notification('Hi')));
     }
 
-    public function testTheLocaleOfASubscriptionComesFromTheAppTranslator(): void
+    public function testTheLocalesComeFromTheAppTranslator(): void
     {
-        $resolver = ContainerFactory::create(self::Push, self::Router, self::Authorizer)->getByType(LocaleResolver::class);
-        Assert::same('en', $resolver->getLocale('fr'), 'no translator: english only');
+        $switcher = $this->property(ContainerFactory::create(self::Push, self::Router, self::Authorizer)->getByType(PushSender::class), 'locales');
+        Assert::type(FixedLocaleSwitcher::class, $switcher);
+        Assert::same(['en'], $switcher->locales(), 'no translator: english only');
 
         // registered after "pwa", as an app may do
-        $resolver = ContainerFactory::create(self::Push, self::Router, self::Authorizer, <<<'NEON'
+        $container = ContainerFactory::create(self::Push, self::Router, self::Authorizer, <<<'NEON'
             extensions:
                 translation: Contributte\Translation\DI\TranslationExtension
             translation:
                 locales: {whitelist: [cs, fr], default: cs}
-            NEON)->getByType(LocaleResolver::class);
-        Assert::same('fr', $resolver->getLocale('fr'));
-        Assert::same('cs', $resolver->getLocale('de'));
+            NEON);
+        $switcher = $this->property($container->getByType(PushSender::class), 'locales');
+        Assert::type(ContributteLocaleSwitcher::class, $switcher);
+        Assert::same(['cs', 'fr'], $switcher->locales());
+        Assert::same($switcher, $this->property($container->getService('pwa.subscribeAction'), 'locales'));
+        Assert::null($container->getByType(LocaleSwitcher::class, false), 'not autowired: nette-mercure would localize its hubs');
+    }
+
+    public function testTheAppLocaleSwitcherWins(): void
+    {
+        $container = ContainerFactory::create(self::Push, self::Router, self::Authorizer, <<<'NEON'
+            services:
+                - Raneomik\NetteRealtimeContracts\Locale\FixedLocaleSwitcher([de, cs])
+            NEON);
+
+        Assert::same($container->getByType(LocaleSwitcher::class), $this->property($container->getByType(PushSender::class), 'locales'));
     }
 
     public function testSubscribePathIsTheSameForTheRouteAndTheMeta(): void
@@ -319,6 +337,16 @@ final class PWAExtensionTest extends TestCase
         Assert::type(AllowedTopics::class, $authorizer);
         Assert::true($authorizer->isAllowed('room/42'));
         Assert::false($authorizer->isAllowed('player/1'));
+    }
+
+    public function testUserInTopicsIsTheLoggedInUser(): void
+    {
+        $container = ContainerFactory::create(self::Push . "\n        topics: ['player/{user}']", self::Router);
+        $authorizer = $container->getByType(TopicAuthorizer::class);
+        Assert::false($authorizer->isAllowed('player/7'));
+
+        $container->getByType(User::class)->login(new SimpleIdentity(7));
+        Assert::true($authorizer->isAllowed('player/7'), 'the User service is autowired');
     }
 
     public function testTopicsAndAnotherTopicAuthorizerAreRefused(): void

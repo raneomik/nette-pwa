@@ -108,16 +108,17 @@ $failures = $pushSender->send("player/{$id}", new Notification('Bob joined', 'Ti
 $pushSender->send(['room/abc', 'room/def'], $notification); // each browser once
 ```
 
-A browser subscribes in the locale of its page: `<html lang>` when `contributte/translation` knows it, the translator's
-current locale otherwise, `en` without a translator.
-Pass a `PerLocale` (raneomik/nette-realtime-contracts, as for nette-mercure) to send each one in its language: its
-closure is called once per locale of the listeners.
+A browser subscribes in the locale of its page: `<html lang>` when known, the current locale otherwise, `en` without a
+translator. The locales come from your `LocaleSwitcher` service (raneomik/nette-realtime-contracts), else from
+contributte/translation.
+Pass a `PerLocale` (as for nette-mercure) to send each one in its language: its closure is called once per locale of
+the listeners, with the translator in that locale.
 
 ```php
 use Raneomik\NetteRealtimeContracts\Locale\PerLocale;
 
-$pushSender->send("player/{$id}", new PerLocale(fn (string $locale) => new Notification(
-    $translator->translate('game.joined', ['name' => 'Bob'], locale: $locale),
+$pushSender->send("player/{$id}", new PerLocale(fn () => new Notification(
+    $translator->translate('game.joined', ['name' => 'Bob']),
 )));
 ```
 
@@ -128,28 +129,29 @@ Expired subscriptions (404/410) are removed; the other failures are returned for
 
 ### Authorize topics
 
-Nothing is allowed by default: "allow all" would let anyone receive anyone's pushes. List the public topics, `*`
-standing for one path segment (`room/*` allows `room/42`, not `room/42/admin`):
+Nothing is allowed by default: "allow all" would let anyone receive anyone's pushes. List the topics, `*` standing for
+one path segment (`room/*` allows `room/42`, not `room/42/admin`), `{user}` for the id of the logged-in user
+(nette/security), nobody's when logged out:
 
 ```neon
 pwa:
     push:
-        topics: [news, 'room/*']
+        topics: [news, 'room/*', 'player/{user}']
 ```
 
 With raneomik/nette-mercure, its `mercure: topics` declares the same service: one list for both, in either place.
 
-For a rule on the user (their own `player/{id}`), declare a `TopicAuthorizer` service instead of `topics`.
+For another rule (a room that exists), declare a `TopicAuthorizer` service instead of `topics`.
 The compilation fails with neither, and with both.
 
 ```php
 final class TopicAccess implements Raneomik\NetteRealtimeContracts\Topic\TopicAuthorizer
 {
-    public function __construct(private Nette\Security\User $user) {}
+    public function __construct(private Rooms $rooms) {}
 
     public function isAllowed(string $topic): bool
     {
-        return str_starts_with($topic, 'room/') || $topic === "player/{$this->user->getId()}";
+        return str_starts_with($topic, 'room/') && $this->rooms->exists(substr($topic, 5));
     }
 }
 ```
@@ -208,7 +210,7 @@ pwa:
 | `push.table` | `push_subscriptions` | default storage only |
 | `push.pushServices` | FCM, Mozilla, Apple, Windows | endpoint hosts accepted |
 | `push.subscribeAtPath` | `pwa/push/subscribe` | relative to the base path |
-| `push.topics` | none | allowed topics (`room/*`): declares the `TopicAuthorizer` (or `mercure: topics`, or your own service) |
+| `push.topics` | none | allowed topics (`room/*`, `player/{user}`): declares the `TopicAuthorizer` (or `mercure: topics`, or your own service) |
 | `debugger` | `%debugMode%` | Tracy panel |
 
 ### Routes

@@ -6,8 +6,9 @@ namespace Raneomik\NettePWA\Push;
 
 use Minishlink\WebPush\MessageSentReport;
 use Nette\Utils\Json;
-use Raneomik\NettePWA\Bridge\Translator\LocaleResolver;
 use Raneomik\NettePWA\Push\Debug\SendLogger;
+use Raneomik\NetteRealtimeContracts\Locale\FixedLocaleSwitcher;
+use Raneomik\NetteRealtimeContracts\Locale\LocaleSwitcher;
 use Raneomik\NetteRealtimeContracts\Locale\PerLocale;
 
 final readonly class PushSender
@@ -18,13 +19,15 @@ final readonly class PushSender
     public function __construct(
         private WebPushFactory $webPushFactory,
         private SubscriptionStorage $storage,
+        private LocaleSwitcher $locales = new FixedLocaleSwitcher(),
         private ?SendLogger $logger = null,
     ) {
     }
 
     /**
      * @param string|list<string> $topics
-     * @param Notification|PerLocale $notification a PerLocale (of a Notification) is resolved once per locale of the listeners
+     * @param Notification|PerLocale $notification a PerLocale (of a Notification) is resolved once per locale of the listeners, the translator
+     *                                             in that locale
      * @return list<MessageSentReport> failed deliveries
      */
     public function send(string|array $topics, Notification|PerLocale $notification): array
@@ -55,7 +58,7 @@ final readonly class PushSender
         }
 
         if ($this->logger instanceof SendLogger) {
-            $logged ??= $this->in($notification, LocaleResolver::DefaultLocale);
+            $logged ??= $this->in($notification, $this->locales->current());
             $this->logger->record($topics, $logged, $recipients, $reports, (hrtime(true) - $start) / 1e6, $locales);
         }
 
@@ -76,7 +79,9 @@ final readonly class PushSender
 
     private function in(Notification|PerLocale $notification, string $locale): Notification
     {
-        $value = $notification instanceof PerLocale ? $notification->in($locale) : $notification;
+        $value = $notification instanceof PerLocale
+            ? $this->locales->inLocale($locale, static fn (): mixed => $notification->in($locale))
+            : $notification;
 
         return $value instanceof Notification
             ? $value
