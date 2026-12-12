@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Raneomik\NettePWA\Bridge\Translator;
 
 use Contributte\Translation\Translator;
+use Raneomik\NetteRealtimeContracts\Locale\RequestedLocale;
 
 final readonly class LocaleResolver
 {
@@ -28,19 +29,6 @@ final readonly class LocaleResolver
         $known = $this->translator->getLocalesWhitelist() ?? $this->translator->getAvailableLocales();
 
         // <html lang="fr-FR">: as is, as "fr_FR", then as "fr"
-        $candidates = null === $requested
-            ? []
-            : [
-                $requested,
-                strtr($requested, '-', '_'),
-                strtolower((string) strtok($requested, '-_')),
-            ];
-        foreach ($candidates as $candidate) {
-            if (\in_array($candidate, $known, true)) {
-                return $candidate;
-            }
-        }
-
-        return $this->translator->getLocale();
+        return RequestedLocale::match($requested, $known) ?? $this->translator->getLocale();
     }
 }

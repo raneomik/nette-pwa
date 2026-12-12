@@ -12,6 +12,7 @@ use Raneomik\NettePWA\Push\Debug\SendLogger;
 use Raneomik\NettePWA\Push\Debug\SentPush;
 use Raneomik\NettePWA\Push\Notification;
 use Raneomik\NettePWA\Push\PushSender;
+use Raneomik\NetteRealtimeContracts\Locale\PerLocale;
 use Tester\Assert;
 use Tester\TestCase;
 use Tests\Raneomik\NettePWA\Fixtures\FakePushService;
@@ -56,22 +57,31 @@ final class PushSenderTest extends TestCase
         Assert::same([self::Ok], $service->calls);
     }
 
-    public function testAClosureLocalizesOncePerLocaleOfTheListeners(): void
+    public function testAPerLocaleLocalizesOncePerLocaleOfTheListeners(): void
     {
         $this->storage->save(FakePushService::subscription('https://push.test/fr1'), ['room/a'], 'fr');
         $this->storage->save(FakePushService::subscription('https://push.test/fr2'), ['room/a'], 'fr');
 
         $service = new FakePushService();
         $locales = [];
-        (new PushSender($service, $this->storage))->send('room/a', static function (string $locale) use (&$locales): Notification {
+        (new PushSender($service, $this->storage))->send('room/a', new PerLocale(static function (string $locale) use (&$locales): Notification {
             $locales[] = $locale;
 
             return new Notification('fr' === $locale ? 'Salut' : 'Hi');
-        });
+        }));
 
         Assert::same(['en', 'fr'], $locales);
         Assert::count(4, $service->calls);
         Assert::same(1, $service->created, 'one flush for all the locales');
+    }
+
+    public function testAPerLocaleOfAnythingButANotificationFails(): void
+    {
+        Assert::exception(
+            fn (): array => (new PushSender(new FakePushService(), $this->storage))->send('room/a', new PerLocale(static fn (): string => 'Hi')),
+            \InvalidArgumentException::class,
+            'A PerLocale sent as a push must give a Raneomik\NettePWA\Push\Notification, string given.',
+        );
     }
 
     public function testTheLogKeepsTheNotificationOfTheFirstLocale(): void
@@ -81,7 +91,7 @@ final class PushSenderTest extends TestCase
 
         $log = new SendLogger();
         $sender = new PushSender(new FakePushService(), $this->storage, $log);
-        $localize = static fn (string $locale): Notification => new Notification($locale);
+        $localize = new PerLocale(static fn (string $locale): Notification => new Notification($locale));
         $sender->send('room/c', $localize);
         $sender->send('room/nobody', $localize);
 

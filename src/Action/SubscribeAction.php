@@ -18,7 +18,7 @@ use Raneomik\NettePWA\Action\Value\TopicsInput;
 use Raneomik\NettePWA\Bridge\Translator\LocaleResolver;
 use Raneomik\NettePWA\Push\PushServices;
 use Raneomik\NettePWA\Push\SubscriptionStorage;
-use Raneomik\NettePWA\Push\TopicAuthorizer;
+use Raneomik\NetteRealtimeContracts\Topic\TopicAuthorizer;
 
 /**
  * /pwa/push/subscribe (route callback):
