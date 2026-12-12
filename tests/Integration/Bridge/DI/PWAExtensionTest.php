@@ -13,7 +13,9 @@ use Minishlink\WebPush\WebPush;
 use Nette\Bridges\ApplicationLatte\LatteFactory;
 use Nette\DI\Container;
 use Nette\DI\InvalidConfigurationException;
+use Nette\Http\IRequest;
 use Nette\Http\Request;
+use Nette\Http\Response;
 use Nette\Http\UrlScript;
 use Nette\Routing\Router;
 use Nette\Security\SimpleIdentity;
@@ -79,7 +81,7 @@ final class PWAExtensionTest extends TestCase
                     extra:
                         categories: [games]
             NEON
-, self::Router);
+            , self::Router);
 
         Assert::same([
             'name' => 'Demo app',
@@ -109,7 +111,7 @@ final class PWAExtensionTest extends TestCase
         $sw = $this->match($router, '/sw.js')['callback'] ?? null;
         \assert($sw instanceof ServiceWorkerAction);
         ob_start();
-        $sw()->send(new Request(new UrlScript('https://example.com/sw.js')), new \Nette\Http\Response());
+        $sw()->send(new Request(new UrlScript('https://example.com/sw.js')), new Response());
         Assert::same(file_get_contents(\dirname(__DIR__, 4) . '/assets/sw.js'), ob_get_clean());
     }
 
@@ -274,7 +276,7 @@ final class PWAExtensionTest extends TestCase
             self::Authorizer,
         );
 
-        $baseUrl = rtrim($container->getByType(\Nette\Http\IRequest::class)->getUrl()->getBaseUrl(), '/');
+        $baseUrl = rtrim($container->getByType(IRequest::class)->getUrl()->getBaseUrl(), '/');
         Assert::match("%A%<dt>VAPID subject</dt><dd>{$baseUrl}</dd>%A%", $this->panel($container)->getPanel());
         Assert::notContains('%baseUrl%', $this->panel($container)->getPanel());
     }

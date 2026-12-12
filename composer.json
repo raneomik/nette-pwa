@@ -29,7 +29,7 @@
     "nette/bootstrap": "^3.2",
     "nette/database": "^3.2",
     "nette/security": "^3.2",
-    "nette/tester": "^2.5",
+    "nette/tester": "^2.7",
     "nyholm/psr7": "^1.8",
     "phpro/grumphp": "^2.23",
     "phpstan/phpstan-nette": "^2.0",
@@ -76,6 +76,10 @@
       "@phpstan",
       "@test"
     ],
+    "fix": [
+      "@rector-fix",
+      "@ecs-fix"
+    ],
     "complete": [
       "@ci",
       "@infection"
@@ -84,10 +88,6 @@
     "rector-fix": "vendor/bin/rector",
     "ecs": "vendor/bin/ecs check",
     "ecs-fix": "vendor/bin/ecs check --fix",
-    "fix": [
-      "@rector-fix",
-      "@ecs-fix"
-    ],
     "phpstan": "vendor/bin/phpstan analyse",
     "test": "vendor/bin/tester tests -s -C",
     "test-coverage": "vendor/bin/tester -s --coverage tests/reports/coverage.xml --coverage-src src -o junit:tests/reports/junit.xml tests",

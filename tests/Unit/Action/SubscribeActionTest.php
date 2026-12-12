@@ -24,6 +24,7 @@ use Raneomik\NetteRealtimeContracts\Locale\ContributteLocaleSwitcher;
 use Raneomik\NetteRealtimeContracts\Locale\FixedLocaleSwitcher;
 use Raneomik\NetteRealtimeContracts\Locale\LocaleSwitcher;
 use Tester\Assert;
+use Tester\Attributes\DataProvider;
 use Tester\TestCase;
 use Tests\Raneomik\NettePWA\Fixtures\MemoryStorage;
 use Tests\Raneomik\NettePWA\Fixtures\PrefixAuthorizer;
@@ -123,9 +124,7 @@ final class SubscribeActionTest extends TestCase
         yield 'auth not base64url' => ['POST', $this->body(['room/a'], auth: 'tBHItJI5svbpez7KI4CC+g'), true, 400, 'auth must be a string & in base64url format.'];
     }
 
-    /**
-     * @dataProvider provideRefusals
-     */
+    #[DataProvider('provideRefusals')]
     public function testRefusals(string $method, ?string $body, bool $ajax, int $code, string $message): void
     {
         Assert::exception(fn (): Response => $this->action($method, $body, $ajax)(), BadRequestException::class, $message, $code);
@@ -184,9 +183,7 @@ final class SubscribeActionTest extends TestCase
         ]), 400, "Missing input at 'subscription'."];
     }
 
-    /**
-     * @dataProvider provideInvalidChanges
-     */
+    #[DataProvider('provideInvalidChanges')]
     public function testInvalidChangesLeaveTheStorageUntouched(string $method, string $body, int $code, string $message): void
     {
         $this->action('POST', $this->body(['room/a']))();

@@ -98,7 +98,7 @@ final class ManifestProviderTest extends TestCase
                 "icons": []
             }
             JSON
-, $provider->getJson());
+            , $provider->getJson());
         Assert::same($provider->getJson(), $provider->getJson());
     }
 }

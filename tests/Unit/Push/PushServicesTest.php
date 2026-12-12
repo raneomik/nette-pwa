@@ -8,6 +8,7 @@ require \dirname(__DIR__, 2) . '/bootstrap.php';
 
 use Raneomik\NettePWA\Push\PushServices;
 use Tester\Assert;
+use Tester\Attributes\DataProvider;
 use Tester\TestCase;
 
 /**
@@ -36,9 +37,7 @@ final class PushServicesTest extends TestCase
         yield 'not a URL' => ['not a url', false];
     }
 
-    /**
-     * @dataProvider provideEndpoints
-     */
+    #[DataProvider('provideEndpoints')]
     public function testDefaultsAcceptRealPushServicesOnly(string $endpoint, bool $accepted): void
     {
         Assert::same($accepted, (new PushServices())->accepts($endpoint));

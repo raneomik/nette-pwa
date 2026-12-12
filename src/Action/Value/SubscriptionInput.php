@@ -26,7 +26,7 @@ final readonly class SubscriptionInput
         $p256dh = $input['keys']['p256dh'] ?? null;
         $auth = $input['keys']['auth'] ?? null;
 
-        if (! \is_string($endpoint) ) {
+        if (! \is_string($endpoint)) {
             throw new \InvalidArgumentException('Endpoint must be a string.');
         }
 

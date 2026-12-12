@@ -6,12 +6,17 @@ namespace Raneomik\NettePWA\Bridge\DI;
 
 use Contributte\Translation\Translator;
 use Minishlink\WebPush\WebPush;
-use Nette;
 use Nette\Application\Routers\Route;
+use Nette\DI\CompilerExtension;
+use Nette\DI\Definitions\FactoryDefinition;
 use Nette\DI\Definitions\Reference;
 use Nette\DI\Definitions\ServiceDefinition;
 use Nette\DI\Definitions\Statement;
+use Nette\DI\Helpers;
+use Nette\DI\InvalidConfigurationException;
+use Nette\Routing\Router;
 use Nette\Schema\Expect;
+use Nette\Schema\Schema;
 use Raneomik\NettePWA\Action\ManifestAction;
 use Raneomik\NettePWA\Action\ServiceWorkerAction;
 use Raneomik\NettePWA\Action\SubscribeAction;
@@ -43,10 +48,10 @@ use Symfony\Component\HttpClient\Psr18Client;
  *     push: {vapid: {publicKey: ..., privateKey: ...}, topics: [news, 'room/*']} # optional: Web Push + /pwa/push/subscribe
  *     debugger: true                          # Tracy panel, default %debugMode%
  */
-final class PWAExtension extends Nette\DI\CompilerExtension
+final class PWAExtension extends CompilerExtension
 {
     #[\Override]
-    public function getConfigSchema(): Nette\Schema\Schema
+    public function getConfigSchema(): Schema
     {
         return Expect::structure([
             'manifest' => Expect::structure([
@@ -112,7 +117,7 @@ final class PWAExtension extends Nette\DI\CompilerExtension
 
         $push = $config->push;
         // a schema default is not expanded like the app's own config: '%baseUrl%' (a dynamic parameter) would stay literal
-        $push->vapid->subject = Nette\DI\Helpers::expand($push->vapid->subject, $builder->parameters);
+        $push->vapid->subject = Helpers::expand($push->vapid->subject, $builder->parameters);
 
         $builder->addDefinition($this->prefix('httpClient'))
             ->setCreator(Psr18Client::class, [
@@ -179,7 +184,7 @@ final class PWAExtension extends Nette\DI\CompilerExtension
             $authorizers = $builder->findByType(TopicAuthorizer::class);
             if (null !== $config->push->topics) {
                 if ([] !== $authorizers) {
-                    throw new Nette\DI\InvalidConfigurationException(\sprintf(
+                    throw new InvalidConfigurationException(\sprintf(
                         "'%s: push: topics' declares a %s, but there is another one (yours, or 'mercure: topics'): keep one.",
                         $this->name,
                         TopicAuthorizer::class,
@@ -190,7 +195,7 @@ final class PWAExtension extends Nette\DI\CompilerExtension
                     ->setType(TopicAuthorizer::class)
                     ->setCreator(AllowedTopics::class, [$config->push->topics]);
             } elseif ([] === $authorizers) {
-                throw new Nette\DI\InvalidConfigurationException(\sprintf(
+                throw new InvalidConfigurationException(\sprintf(
                     "'%s: push' needs a %s service, or 'topics' (here or in 'mercure: topics'): which topics a visitor may subscribe to.",
                     $this->name,
                     TopicAuthorizer::class,
@@ -218,7 +223,7 @@ final class PWAExtension extends Nette\DI\CompilerExtension
 
         // before the app's routes: a catch-all "<presenter>/<action>" would take them.
         // shortcut: needs a RouteList router (any app with routes); Nette's fallback SimpleRouter has no prepend()
-        $router = $builder->getDefinitionByType(Nette\Routing\Router::class);
+        $router = $builder->getDefinitionByType(Router::class);
         \assert($router instanceof ServiceDefinition);
 
         foreach ($routes as $mask => $action) {
@@ -236,7 +241,7 @@ final class PWAExtension extends Nette\DI\CompilerExtension
 
         if ($builder->hasDefinition('latte.latteFactory')) {
             $latte = $builder->getDefinition('latte.latteFactory');
-            \assert($latte instanceof Nette\DI\Definitions\FactoryDefinition);
+            \assert($latte instanceof FactoryDefinition);
             $latte->getResultDefinition()
                 ->addSetup('addExtension', [
                     new Statement(PWALatteExtension::class, [
