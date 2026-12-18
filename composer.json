@@ -30,7 +30,7 @@
     "nette/assets": "^1.0",
     "nette/bootstrap": "^3.2",
     "nette/database": "^3.2",
-    "nette/phpstan-rules": "^1.0",
+    "nette/phpstan-rules": "@dev",
     "nette/security": "^3.2",
     "nette/tester": "^2.7",
     "nyholm/psr7": "^1.8",
