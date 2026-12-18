@@ -59,7 +59,7 @@
   },
   "autoload-dev": {
     "psr-4": {
-      "Tests\\Raneomik\\NettePWA\\": "tests/"
+      "Tests\\Raneomik\\NettePWA\\Fixtures\\": "tests/Fixtures/"
     }
   },
   "extra": {
