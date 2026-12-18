@@ -24,6 +24,9 @@ final class PWALatteExtension extends Extension
     ) {
     }
 
+    /**
+     * @return array{pwaHead: \Closure(): Html}
+     */
     public function getFunctions(): array
     {
         return [

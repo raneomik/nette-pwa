@@ -9,7 +9,6 @@ require \dirname(__DIR__, 2) . '/bootstrap.php';
 use Minishlink\WebPush\MessageSentReport;
 use Nyholm\Psr7\Request;
 use Raneomik\NettePWA\Push\Debug\SendLogger;
-use Raneomik\NettePWA\Push\Debug\SentPush;
 use Raneomik\NettePWA\Push\Notification;
 use Raneomik\NettePWA\Push\PushSender;
 use Raneomik\NetteRealtimeContracts\Locale\FixedLocaleSwitcher;
@@ -157,7 +156,6 @@ final class PushSenderTest extends TestCase
         $sender->send('room/nobody', new Notification('Hello'));
 
         [$first, $nobody] = $log->drain();
-        Assert::type(SentPush::class, $first);
         Assert::same(['room/a', 'room/b'], $first->topics);
         Assert::same('https://app.test/game/1', $first->notification->url);
         Assert::same(3, $first->recipients);

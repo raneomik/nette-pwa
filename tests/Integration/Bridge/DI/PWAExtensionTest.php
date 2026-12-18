@@ -9,7 +9,6 @@ require \dirname(__DIR__, 3) . '/bootstrap.php';
 use Base64Url\Base64Url;
 use Latte\Loaders\StringLoader;
 use Minishlink\WebPush\VAPID;
-use Minishlink\WebPush\WebPush;
 use Nette\Bridges\ApplicationLatte\LatteFactory;
 use Nette\DI\Container;
 use Nette\DI\InvalidConfigurationException;
@@ -108,8 +107,7 @@ final class PWAExtensionTest extends TestCase
         Assert::null($container->getByType(ServiceWorkerAction::class, false));
 
         // the package's service worker by default
-        $sw = $this->match($router, '/sw.js')['callback'] ?? null;
-        \assert($sw instanceof ServiceWorkerAction);
+        $sw = $this->match($router, '/sw.js')['callback'];
         ob_start();
         $sw()->send(new Request(new UrlScript('https://example.com/sw.js')), new Response());
         Assert::same(file_get_contents(\dirname(__DIR__, 4) . '/assets/sw.js'), ob_get_clean());
@@ -132,7 +130,7 @@ final class PWAExtensionTest extends TestCase
 
         // generated factory: a fresh WebPush (and its queue) per send
         $factory = $container->getByType(WebPushFactory::class);
-        Assert::type(WebPush::class, $first = $factory->create());
+        $first = $factory->create();
         Assert::notSame($first, $factory->create());
         Assert::same(2419200, $first->getDefaultOptions()['TTL']); // schema default
         $vapid = $this->property($first, 'auth')['VAPID'] ?? [];

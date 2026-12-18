@@ -16,6 +16,7 @@ final readonly class TopicsInput implements \JsonSerializable
 
     /**
      * @param false|string|string[] $topics
+     * @param callable(mixed): bool $filter
      */
     public static function fromInput(false|string|array $topics, callable $filter): self
     {
